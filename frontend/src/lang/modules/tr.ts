@@ -465,6 +465,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'K3s kümesi',
         home: 'Kontrol Paneli',
         apps: 'Uygulama Mağazası',
         website: 'Web Sitesi | Web Siteleri',

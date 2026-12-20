@@ -1,0 +1,20 @@
+[Unit]
+Description=Collect bounded K3s status for the community cluster view
+After=k3s.service network-online.target
+ConditionPathExists=/etc/muffin-panel/config.json
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+Environment=KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+Environment=LANG=C.UTF-8
+UMask=0077
+ExecStartPre=/usr/bin/install -d -o root -g muffinview -m 0750 /run/muffin-panel
+ExecStart=/usr/bin/python3 -IB /usr/local/share/muffin-panel/collect.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ReadWritePaths=/run
+TimeoutStartSec=55
+Nice=10

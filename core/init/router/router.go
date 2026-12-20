@@ -101,6 +101,8 @@ func Routers() *gin.Engine {
 	Router.Use(middleware.PasswordExpired())
 	Router.Use(middleware.CSRFTokenGuard())
 	Router.Use(xpack.AuthProvider.CoreRBACMiddlewares()...)
+	// This local snapshot must never be forwarded to an Agent.
+	registerMuffinCluster(Router)
 	Router.Use(Proxy(panelMCPTaskProxyPolicy(), opsReportProxyPolicy()))
 
 	PrivateGroup := Router.Group("/api/v2/core")

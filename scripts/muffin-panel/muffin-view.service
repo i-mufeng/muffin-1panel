@@ -1,0 +1,25 @@
+[Unit]
+Description=Muffin read-only cluster view on loopback
+After=muffin-snapshot.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -IB /usr/local/share/muffin-panel/serve.py
+DynamicUser=yes
+SupplementaryGroups=muffinview
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET
+CapabilityBoundingSet=
+MemoryMax=96M
+TasksMax=24
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

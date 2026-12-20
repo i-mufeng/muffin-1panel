@@ -1,0 +1,52 @@
+{
+  "nodes": [
+    {
+      "id": "control",
+      "ip": "192.0.2.10",
+      "role": "control-plane",
+      "mounts": [
+        "/"
+      ],
+      "ssh": null
+    },
+    {
+      "id": "data",
+      "ip": "192.0.2.11",
+      "role": "worker",
+      "mounts": [
+        "/",
+        "/srv/application-data"
+      ],
+      "ssh": {
+        "user": "observer",
+        "address": "192.0.2.11",
+        "port": 22
+      }
+    },
+    {
+      "id": "backup",
+      "ip": "192.0.2.12",
+      "role": "worker",
+      "mounts": [
+        "/"
+      ],
+      "ssh": {
+        "user": "observer",
+        "address": "192.0.2.12",
+        "port": 22
+      }
+    }
+  ],
+  "backups": {
+    "local": "/var/lib/example/backups",
+    "business": "/var/lib/example/checkpoints",
+    "replicaNode": "backup",
+    "replica": "/var/lib/example/replicas",
+    "timer": "example-backup.timer",
+    "service": "example-backup.service"
+  },
+  "probes": {
+    "sites": "/var/lib/example/sites.json",
+    "results": "/var/lib/example/probe-results.json"
+  }
+}

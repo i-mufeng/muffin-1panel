@@ -465,6 +465,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'Clúster K3s',
         home: 'Panel',
         apps: 'Tienda de aplicaciones',
         website: 'Sitio | Sitios',

@@ -4,6 +4,7 @@
     "version": "2.0",
     "description": "1Panel 前端",
     "scripts": {
+        "build:cluster": "vite build --config vite.cluster.ts",
         "dev": "node --max-old-space-size=8192 ./node_modules/.bin/vite --host",
         "serve": "vite",
         "build:dev": "vite build --mode development",

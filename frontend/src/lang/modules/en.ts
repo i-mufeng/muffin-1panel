@@ -464,6 +464,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'K3s cluster',
         home: 'Overview',
         apps: 'App Store',
         website: 'Website | WebSites',

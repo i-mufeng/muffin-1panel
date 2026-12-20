@@ -463,6 +463,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'K3s クラスター',
         home: 'ダッシュボード',
         apps: 'アプリストア',
         website: 'サイト | サイト',

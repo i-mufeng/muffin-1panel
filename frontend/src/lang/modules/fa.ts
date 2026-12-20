@@ -459,6 +459,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'خوشه K3s',
         home: 'نمای کلی',
         apps: 'فروشگاه برنامه',
         website: 'وب‌سایت | وب‌سایت‌ها',

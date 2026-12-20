@@ -444,6 +444,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: '三節點管理',
         home: '概覽',
         apps: '應用商店',
         website: '網站',

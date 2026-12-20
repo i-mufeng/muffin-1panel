@@ -1,3 +1,11 @@
+## muffin-1panel · K3s 集群管理
+
+本分支基于 1Panel 社区版 v2.6.1，增加了只读的集群管理页面。可以按节点筛选工作负载，检查持久卷、入口验收和备份记录，并在维护前预览影响范围。
+
+请先阅读 [构建、部署与权限说明](scripts/muffin-panel/README.md)。本分支提供社区版集成和独立预览两种方式。下方为上游项目介绍，官方安装脚本不会安装本分支。
+
+---
+
 <p align="center"><a href="https://1panel.pro"><img src="https://resource.1panel.pro/img/1panel-logo.png" alt="1Panel" width="300" /></a></p>
 <p align="center">
   Loved by a global community of <strong>2.5M+</strong> self-hosters.

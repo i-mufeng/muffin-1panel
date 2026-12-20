@@ -470,6 +470,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'Kluster K3s',
         home: 'Papan Pemuka',
         apps: 'App Store',
         website: 'Laman | Laman',

@@ -458,6 +458,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'K3s 클러스터',
         home: '대시보드',
         apps: '앱 스토어',
         website: '웹사이트 | 웹사이트들',

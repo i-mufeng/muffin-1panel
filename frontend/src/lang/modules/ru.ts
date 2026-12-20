@@ -462,6 +462,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'Кластер K3s',
         home: 'Панель',
         apps: 'Приложения',
         website: 'Сайт | Сайты',

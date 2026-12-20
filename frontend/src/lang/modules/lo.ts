@@ -458,6 +458,7 @@ const message = {
         },
     },
     menu: {
+        muffinCluster: 'K3s',
         home: 'ພາບລວມ',
         apps: 'ຮ້ານແອັບ',
         website: 'ເວັບໄຊທ໌ | ເວັບໄຊທ໌',

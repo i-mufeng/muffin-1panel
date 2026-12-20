@@ -12,6 +12,16 @@ const hostRouter = {
     },
     children: [
         {
+            path: '/hosts/muffin-cluster',
+            name: 'MuffinCluster',
+            component: () => import('@/views/host/muffin-cluster/index.vue'),
+            meta: {
+                icon: 'p-system-monitor-menu',
+                title: 'menu.muffinCluster',
+                permission: 'host_monitor_view',
+            },
+        },
+        {
             path: '/hosts/files',
             name: 'File',
             props: true,
