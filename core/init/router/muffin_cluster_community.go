@@ -58,7 +58,10 @@ func muffinOrigin(c *gin.Context) {
 	if r.TLS != nil {
 		scheme = "https://"
 	}
-	// Never infer trusted schemes or hosts from client-supplied proxy headers.
+	// Only the explicitly configured local TLS terminator can assert HTTPS.
+	if muffinHTTPSProxy(r, muffinPanelHost) {
+		scheme = "https://"
+	}
 	sameOrigin := len(origins) == 1 && strings.EqualFold(origins[0], scheme+r.Host)
 	if r.Method == http.MethodGet && len(origins) == 0 {
 		sameOrigin = true

@@ -71,6 +71,9 @@ func setWebStatic(rootRouter *gin.RouterGroup) {
 func Routers() *gin.Engine {
 	Router = gin.New()
 	_ = Router.SetTrustedProxies(nil)
+	if muffinPanelHost != "" {
+		Router.Use(requirePanelMFA(muffinPanelHost, panelMFAEnabled))
+	}
 	Router.Use(middleware.AuditClientIP())
 	Router.Use(middleware.MCPErrorMetadata())
 	Router.Use(middleware.MCPTokenBoundary())
