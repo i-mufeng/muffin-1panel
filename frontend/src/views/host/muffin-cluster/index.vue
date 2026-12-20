@@ -1,834 +1,303 @@
 <template>
-    <div class="muffin-fleet" :class="{ solo: standalone }">
-        <header v-if="standalone" class="brand">
-            <div>
-                <img :src="logo" alt="1Panel" width="120" height="33" />
-                <span>集群管理</span>
-                <small>K3s</small>
-                <i></i>
-                <small>只读访问</small>
-            </div>
-        </header>
-        <main>
-            <div class="titlebar">
-                <div>
-                    <h1>节点总览</h1>
-                    <p v-if="data">采集于 {{ local(data.stamp) }} · 每分钟刷新</p>
+    <div class="cluster-admin">
+        <SnapshotView ref="dashboard" :read-snapshot="read">
+            <template #controls>
+                <div class="toolbar">
+                    <span role="status" :class="{ warning: unavailable || policy?.partial }">{{ hint }}</span>
+                    <RouterLink :to="{ name: 'Terminal' }" class="terminal">
+                        主机终端
+                        <span aria-hidden="true">›</span>
+                    </RouterLink>
                 </div>
-                <button class="refresh" :disabled="loading" @click="refresh">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" />
-                    </svg>
-                    {{ loading ? '读取中' : '刷新' }}
-                </button>
-            </div>
-            <div role="alert" class="notice" v-if="problem || stale || data?.warnings.length">
-                {{ problem || (stale ? '采集已超过 3 分钟，以下为上次记录' : '部分数据缺失，请检查采集任务') }}
-                <span v-if="data?.warnings.length">· {{ data.warnings.join('、') }}</span>
-            </div>
-            <template v-if="data">
-                <div class="summary">
-                    <div v-for="item in stats" :key="item[0]">
-                        <p>{{ item[0] }}</p>
-                        <strong>{{ item[1] }}</strong>
-                        <small>{{ item[2] }}</small>
-                    </div>
+                <div
+                    v-if="result"
+                    :role="result.error ? 'alert' : 'status'"
+                    class="result"
+                    :class="{ warning: result.error }"
+                >
+                    <span>{{ result.text }}</span>
+                    <button type="button" aria-label="关闭提示" @click="result = null">×</button>
                 </div>
-                <div class="nodes">
-                    <button
-                        v-for="n in data.nodes"
-                        :key="n.name"
-                        class="node"
-                        :aria-pressed="node === n.name"
-                        @click="choose(n.name)"
-                    >
-                        <span class="line">
-                            <svg
-                                class="server"
-                                viewBox="0 0 30 30"
-                                width="35"
-                                height="35"
-                                stroke="currentColor"
-                                stroke-width="1.65"
-                                fill="none"
-                            >
-                                <rect x="4" y="5" width="22" height="8" rx="2" />
-                                <rect x="4" y="17" width="22" height="8" rx="2" />
-                                <path d="M8 9h3m-3 12h3M17 9h5m-5 12h5" />
-                            </svg>
-                            <span class="name">
-                                <b>{{ n.name }}</b>
-                                <small>{{ n.ip }} · {{ n.role }}</small>
-                            </span>
-                            <span class="tag" :class="{ bad: !n.ready || !n.scheduling }">
-                                {{ !n.ready ? '未就绪' : n.scheduling ? '就绪' : '暂停调度' }}
-                            </span>
-                        </span>
-                        <span class="metrics">
-                            <span v-for="m in meters(n)" :key="m[0]" class="meter">
-                                <span class="line">
-                                    <span>{{ m[0] }}</span>
-                                    <small>{{ m[2] }}</small>
-                                    <b>{{ m[1] == null ? '—' : m[1] + '%' }}</b>
-                                </span>
-                                <span class="track">
-                                    <span
-                                        v-if="m[1] != null"
-                                        :class="{ warn: Number(m[1]) >= 80 }"
-                                        :style="{ width: Math.min(100, Number(m[1])) + '%' }"
-                                    ></span>
-                                </span>
-                            </span>
-                        </span>
-                        <span class="footer">
-                            {{ n.version }}
-                            <i></i>
-                            <span>{{ data.work.filter((w) => w.at.includes(n.name)).length }} 项工作负载 ›</span>
-                        </span>
+            </template>
+            <template #node="{ item, work }">
+                <div v-if="nodes.has(item.name)" class="node-action">
+                    <span>{{ nodes.get(item.name).unschedulable ? '调度已暂停' : '允许调度' }}</span>
+                    <button type="button" :disabled="!available" @click="prepareNode(item, work)">
+                        {{ nodes.get(item.name).unschedulable ? '恢复调度' : '暂停调度' }}
                     </button>
                 </div>
-                <section>
-                    <nav aria-label="管理视图">
-                        <button v-for="(tab, i) in tabs" :key="tab" :aria-pressed="view === i" @click="openTab(i)">
-                            {{ tab }}
-                        </button>
-                    </nav>
-                    <template v-if="view < 3">
-                        <div class="tools">
-                            <select v-if="view === 0" v-model="node" aria-label="选择节点">
-                                <option value="">全部节点</option>
-                                <option v-for="n in data.nodes" :value="n.name" :key="n.name">{{ n.name }}</option>
-                            </select>
-                            <input
-                                v-model.trim="q"
-                                type="search"
-                                :placeholder="
-                                    ['筛选应用、镜像或命名空间', '筛选卷名或命名空间', '筛选站点或域名'][view]
-                                "
-                            />
-                            <label>
-                                <input v-model="problemsOnly" type="checkbox" />
-                                仅看异常
-                            </label>
-                            <i></i>
-                            <small>共 {{ rows.length }} 项</small>
-                        </div>
-                        <p v-if="view === 2 && !data.checked" class="hint">尚无完整的入口检查记录。</p>
-                        <p v-else-if="view === 2" class="hint">
-                            内部实测于 {{ local(data.checked) }}。状态码和预期逐项比较，401 表示按预期拒绝未登录请求。
-                        </p>
-                        <div class="scroll">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th v-for="name in heads[view]" :key="name">{{ name }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="r in rows" :key="r.id">
-                                        <td v-for="(t, i) in r.cells" :key="i">
-                                            <span v-if="i === r.cells.length - 1" class="tag" :class="{ bad: !r.ok }">
-                                                {{ t }}
-                                            </span>
-                                            <template v-else>{{ t }}</template>
-                                        </td>
-                                    </tr>
-                                    <tr v-if="!rows.length"><td class="empty" colspan="6">没有符合条件的记录</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </template>
-                    <div v-else-if="view === 3" class="details">
-                        <h2>备份记录</h2>
-                        <dl>
-                            <template v-for="r in backupRows" :key="r[0]">
-                                <dt>{{ r[0] }}</dt>
-                                <dd>{{ r[1] }}</dd>
-                            </template>
-                        </dl>
-                        <p>副本编号相同只表示两端存在同批目录。业务数据覆盖范围及恢复能力须另行核验。</p>
-                    </div>
-                    <div v-else class="details">
-                        <h2>维护影响预览</h2>
-                        <p>选择计划维护的节点，查看可能受影响的工作负载。此操作不会改变调度或重启节点。</p>
-                        <select v-model="node" aria-label="待维护节点">
-                            <option value="">请选择节点</option>
-                            <option v-for="n in data.nodes" :value="n.name" :key="n.name">{{ n.name }}</option>
-                        </select>
-                        <template v-if="selected">
-                            <p>{{ selected.os }} · {{ selected.version }} · {{ selected.ip }}</p>
-                            <p
-                                class="notice"
-                                v-if="
-                                    selected.role === '控制节点' &&
-                                    data.nodes.filter((n) => n.role === '控制节点').length === 1
-                                "
-                            >
-                                唯一控制节点停机期间，集群 API 和新调度将不可用。
-                            </p>
-                            <p v-if="selected.disks.length > 1" class="notice">
-                                本机挂载了数据盘，需先确认本地卷的备份和恢复路径。驱逐 Pod 无法自动搬移本地数据。
-                            </p>
-                            <p>
-                                当前有 {{ affected.length }} 个工作负载在本机运行，其中
-                                {{ affected.filter((w) => w.at.length === 1).length }} 个仅部署于本机。
-                            </p>
-                            <button class="refresh" @click="selectTab(0)">查看受影响的工作负载</button>
-                        </template>
-                    </div>
-                </section>
             </template>
-            <p v-else-if="loading" class="empty">正在读取集群数据…</p>
-        </main>
+            <template #application="{ item, work }">
+                <div v-if="permitted(item, work)" class="actions">
+                    <button
+                        v-if="deployment(item).restart && deployment(item).replicas > 0"
+                        type="button"
+                        :disabled="!available"
+                        @click="prepareWork(item, 'restart')"
+                    >
+                        重启
+                    </button>
+                    <button
+                        v-if="scaleChoices(deployment(item)).length"
+                        type="button"
+                        :disabled="!available"
+                        @click="prepareWork(item, 'scale')"
+                    >
+                        调整副本
+                    </button>
+                </div>
+                <span v-else class="muted">只读</span>
+            </template>
+        </SnapshotView>
+        <ActionDialog
+            v-if="intent"
+            :intent="intent"
+            :busy="posting"
+            :valid="valid"
+            @cancel="intent = null"
+            @confirm="apply"
+        />
     </div>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
-import logo from '@/assets/images/1panel-logo.svg?url';
-defineProps<{ standalone?: boolean }>();
-type NodeInfo = {
-    name: string;
-    ip: string;
-    ready: boolean;
-    role: string;
-    version: string;
-    os: string;
-    scheduling: boolean;
-    load?: { cpu: number; memory: number; percent: number; maxMem: number };
-    disks: { path: string; gb: number; free: number; percent: number }[];
-};
-type Snapshot = {
-    schema: number;
-    stamp: number;
-    checked: number;
-    warnings: string[];
-    nodes: NodeInfo[];
-    podCount: number;
-    work: {
-        name: string;
-        ns: string;
-        at: string[];
-        target: number;
-        ready: number;
-        restarts: number;
-        images: string[];
-    }[];
-    volumes: { name: string; ns: string; vol: string; size: string; storage: string; status: string }[];
-    checks: {
-        name: string;
-        domain: string;
-        ns: string;
-        app: string;
-        version: string;
-        want: number;
-        code: number | null;
-    }[];
-    backup: { timer: string; result: string; last: string | null; copied: boolean; business: string | null };
-};
-const data = ref<Snapshot>(),
-    problem = ref(''),
-    loading = ref(false),
-    view = ref(0),
-    node = ref(''),
-    q = ref(''),
-    problemsOnly = ref(false),
-    now = ref(Date.now());
-const tabs = ['工作负载', '持久卷', '入口验收', '备份', '维护预览'];
-const heads = [
-    ['应用', '命名空间', '所在节点', '重启次数', '可用副本', '状态'],
-    ['卷名', '命名空间', '申领名称', '容量', '存储类', '状态'],
-    ['业务', '主域名', '版本', '预期', '实测', '结果'],
-];
-const local = (s: number) => new Date(s * 1000).toLocaleString('zh-CN', { hour12: false });
-const stale = computed(() => data.value && now.value / 1000 - data.value.stamp > 180);
-const selected = computed(() => data.value?.nodes.find((n) => n.name === node.value));
-const affected = computed(() => data.value?.work.filter((w) => w.at.includes(node.value)) || []);
-const timed = (id?: string) =>
-    id && /^\d{8}T\d{6}Z$/.test(id)
-        ? local(Date.parse(id.replace(/(....)(..)(..)T(..)(..)(..)Z/, '$1-$2-$3T$4:$5:$6Z')) / 1000)
-        : '暂无记录';
-const stats = computed(() => {
-    const d = data.value,
-        pct = (xs: any[], check: (v: any) => boolean) => xs.filter(check).length + ' / ' + xs.length;
-    return [
-        ['就绪节点', pct(d.nodes, (n) => n.ready), '台'],
-        ['可用工作负载', pct(d.work, (w) => w.ready === w.target), '项'],
-        ['已绑定卷', pct(d.volumes, (v) => v.status === 'Bound'), '个'],
-        ['入口检查', pct(d.checks, (c) => c.code === c.want), '项'],
-    ];
+import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef } from 'vue';
+import { RouterLink } from 'vue-router';
+import ActionDialog from './ActionDialog.vue';
+import SnapshotView from './Snapshot.vue';
+import type { NodeInfo, Workload } from './types';
+import {
+    capabilities,
+    caption,
+    explain,
+    identity,
+    readSnapshot,
+    scaleChoices,
+    submit,
+    type Capabilities,
+    type Intent,
+} from './actions';
+
+const dashboard = ref<InstanceType<typeof SnapshotView>>();
+const policy = shallowRef<Capabilities>();
+const unavailable = ref(false);
+const reading = ref(false);
+const posting = ref(false);
+const intent = shallowRef<Intent>();
+const result = ref<{ error: boolean; text: string }>();
+const nodes = computed(() => new Map(policy.value?.nodes.map((n) => [n.name, n])));
+const deployments = computed(() => new Map(policy.value?.deployments.map((d) => [d.namespace + '/' + d.name, d])));
+const available = computed(
+    () =>
+        dashboard.value?.current &&
+        !dashboard.value.loading &&
+        policy.value?.enabled &&
+        !reading.value &&
+        !posting.value &&
+        !intent.value,
+);
+const hint = computed(() => {
+    if (posting.value) return '正在提交操作，请勿重复点击。';
+    if (reading.value) return '正在核对允许操作的目标…';
+    if (unavailable.value) return '暂时无法核对管理权限，当前只读。请刷新后再试。';
+    if (!policy.value?.enabled) return '当前只读。集群操作未启用。';
+    if (!dashboard.value?.current) return '快照不可用或已过期，操作已暂停。';
+    if (policy.value.partial) return '部分目标状态未能核实，仅已确认的目标可以操作。';
+    return '可管理 ' + nodes.value.size + ' 个节点和 ' + deployments.value.size + ' 个应用。操作前需输入目标名称。';
 });
-const backupRows = computed(() => {
-    const b = data.value.backup;
-    return [
-        ['每日计划', b.timer === 'active' ? '运行中' : '请核实'],
-        ['上次服务执行', b.result === 'success' && b.last ? '成功' : '请核实'],
-        ['最近本机备份', timed(b.last)],
-        ['跨机副本', b.copied ? '同批目录已找到' : '尚未确认'],
-        ['业务检查点', timed(b.business)],
-    ];
-});
-function meters(n: NodeInfo): [string, number | null, string][] {
-    return [
-        ['CPU', n.load?.cpu ?? null, ''],
-        ['内存', n.load?.percent ?? null, n.load ? n.load.memory + ' / ' + n.load.maxMem + ' GiB' : ''],
-        ...n.disks.map(
-            (d) =>
-                [d.path === '/' ? '系统盘' : '数据盘', d.percent, '可用 ' + d.free + ' GiB'] as [
-                    string,
-                    number,
-                    string,
-                ],
-        ),
-    ];
+function deployment(w: Workload) {
+    return deployments.value.get(w.ns + '/' + w.name);
 }
-function selectTab(i: number) {
-    view.value = i;
-    q.value = '';
-    problemsOnly.value = false;
+function permitted(w: Workload, all: Workload[]) {
+    const target = deployment(w);
+    // Snapshot schema 1 lacks a kind field. Do not act on an ambiguous namespace/name.
+    if (!target || all.filter((v) => v.name === w.name && v.ns === w.ns).length !== 1) return false;
+    return (target.restart && target.replicas > 0) || scaleChoices(target).length > 0;
 }
-function openTab(i: number) {
-    if (i === 0) node.value = '';
-    selectTab(i);
-}
-function choose(n: string) {
-    node.value = node.value === n ? '' : n;
-    selectTab(0);
-}
-const rows = computed(() => {
-    const d = data.value;
-    function row(cells: (string | number)[], ok: boolean, extra = '') {
-        return { id: cells.slice(0, 3).join('/'), cells, ok, keywords: (cells.join(' ') + extra).toLowerCase() };
+
+let pending: AbortController;
+let disposed = false;
+async function updatePolicy() {
+    pending?.abort();
+    const controller = new AbortController();
+    pending = controller;
+    reading.value = true;
+    try {
+        const fresh = await capabilities(controller.signal);
+        if (controller.signal.aborted) return false;
+        policy.value = fresh;
+        unavailable.value = false;
+        return fresh.enabled;
+    } catch {
+        if (!controller.signal.aborted) {
+            policy.value = undefined;
+            unavailable.value = true;
+        }
+        return false;
+    } finally {
+        if (pending === controller) reading.value = false;
     }
-    const list =
-        view.value === 0
-            ? d.work
-                  .filter((w) => !node.value || w.at.includes(node.value))
-                  .map((w) =>
-                      row(
-                          [
-                              w.name,
-                              w.ns,
-                              w.at.join('、') || '—',
-                              w.restarts,
-                              w.ready + ' / ' + w.target,
-                              w.ready !== w.target ? '待检查' : w.target ? '就绪' : '已暂停',
-                          ],
-                          w.ready === w.target,
-                          w.images.join(' '),
-                      ),
-                  )
-            : view.value === 1
-              ? d.volumes.map((v) =>
-                    row(
-                        [v.vol, v.ns, v.name, v.size, v.storage, v.status === 'Bound' ? '已绑定' : v.status],
-                        v.status === 'Bound',
-                    ),
-                )
-              : d.checks.map((c) =>
-                    row(
-                        [
-                            c.name,
-                            c.domain,
-                            c.version,
-                            c.want,
-                            c.code ?? '无响应',
-                            c.code === c.want ? '符合预期' : '待检查',
-                        ],
-                        c.code === c.want,
-                    ),
-                );
-    return list.filter(
-        (r) => (!q.value || r.keywords.includes(q.value.toLowerCase())) && (!problemsOnly.value || !r.ok),
+}
+function read(signal: AbortSignal) {
+    if (!reading.value && !posting.value) void updatePolicy();
+    return readSnapshot(signal);
+}
+function changed() {
+    result.value = { error: true, text: '目标状态或操作范围已变化，请核对后重新选择。' };
+}
+async function prepareNode(node: NodeInfo, work: Workload[]) {
+    if (!available.value) return;
+    const previous = nodes.value.get(node.name);
+    if (!previous || !(await updatePolicy()) || disposed) return;
+    const target = nodes.value.get(node.name);
+    if (!target || target.unschedulable !== previous.unschedulable) return changed();
+    const affected = work.filter((w) => w.at.includes(node.name));
+    intent.value = {
+        action: target.unschedulable ? 'uncordon' : 'cordon',
+        target,
+        workloads: affected.length,
+        singleNode: affected.filter((w) => w.at.length === 1).length,
+    };
+}
+async function prepareWork(w: Workload, action: 'restart' | 'scale') {
+    if (!available.value || !(await updatePolicy()) || disposed) return;
+    const target = deployment(w);
+    if (!target || (action === 'restart' ? !target.restart || target.replicas < 1 : !scaleChoices(target).length))
+        return changed();
+    intent.value = { action, target, ready: w.ready, nodes: w.at };
+}
+
+const valid = computed(() => {
+    const current = intent.value;
+    if (!current || !dashboard.value?.current || !policy.value?.enabled) return false;
+    if ('workloads' in current) {
+        const state = nodes.value.get(current.target.name);
+        return (
+            state?.resourceVersion === current.target.resourceVersion &&
+            state.unschedulable === current.target.unschedulable
+        );
+    }
+    const state = deployments.value.get(identity(current));
+    return (
+        state?.resourceVersion === current.target.resourceVersion &&
+        state.restart === current.target.restart &&
+        state.minReplicas === current.target.minReplicas &&
+        state.maxReplicas === current.target.maxReplicas
     );
 });
-let clock: number;
-let abort: AbortController;
-async function refresh() {
-    if (loading.value) return;
-    loading.value = true;
-    abort = new AbortController();
-    const deadline = window.setTimeout(() => abort.abort(), 12000);
+async function apply(text: string, replicas?: number) {
+    const current = intent.value;
+    if (posting.value || !current || !valid.value || text !== identity(current)) return;
+    posting.value = true;
+    const label = caption(current.action) + ' · ' + identity(current);
     try {
-        const response = await fetch('/api/v2/muffin-cluster/snapshot', {
-            cache: 'no-store',
-            credentials: 'same-origin',
-            signal: abort.signal,
-        });
-        if (!response.ok) throw Error();
-        const s = await response.json();
-        if (s.schema !== 1 || !Array.isArray(s.nodes) || !s.backup || !s.stamp) throw Error();
-        data.value = s;
-        problem.value = '';
-    } catch {
-        problem.value = '当前未能取得集群快照，请检查会话与采集服务。';
+        await submit(current, text, replicas);
+        const detail = current.action === 'scale' ? '，期望副本数为 ' + replicas : '';
+        result.value = {
+            error: false,
+            text: label + ' 已提交' + detail + '。页面正在刷新，采集结果可能稍后更新，请复核实际状态。',
+        };
+    } catch (error) {
+        result.value = { error: true, text: label + ' 未确认成功。' + explain(error) };
     } finally {
-        loading.value = false;
-        window.clearTimeout(deadline);
-        now.value = Date.now();
+        intent.value = undefined;
+        posting.value = false;
+        if (!disposed) {
+            if (dashboard.value?.loading) void updatePolicy();
+            else void dashboard.value?.refresh();
+        }
     }
 }
-onMounted(() => {
-    refresh();
-    clock = window.setInterval(refresh, 60000);
+onDeactivated(() => {
+    pending?.abort();
+    intent.value = undefined;
 });
-onUnmounted(() => {
-    window.clearInterval(clock);
-    abort?.abort();
+onBeforeUnmount(() => {
+    disposed = true;
+    pending?.abort();
 });
 </script>
 <style scoped>
-.muffin-fleet {
-    --blue: #125de7;
-    --ink: #182d49;
-    --gray: #61728b;
-    --line: #e2e9f1;
-    --green: #087954;
-    --mint: #e1f8ef;
-    --card: #fff;
-    color: var(--ink);
-    font:
-        14px/1.5 -apple-system,
-        BlinkMacSystemFont,
-        'Segoe UI',
-        'Microsoft YaHei',
-        sans-serif;
-    text-align: left;
-    font-variant-numeric: tabular-nums;
+.toolbar,
+.node-action,
+.actions,
+.result {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
 }
-.solo {
-    background: #f3f6fa;
-    min-height: 100vh;
+.toolbar {
+    flex-wrap: wrap;
+    margin: 0 0 14px;
+    color: var(--gray);
 }
-.muffin-fleet * {
-    box-sizing: border-box;
-}
-h1,
-p,
-h2 {
-    margin: 0;
-}
-button,
-input,
-select {
-    font: inherit;
-    color: inherit;
-}
-button,
-select {
+.terminal,
+.node-action button,
+.actions button {
+    color: var(--blue);
+    font-weight: 600;
+    white-space: nowrap;
+    border-radius: 5px;
+    background: transparent;
     cursor: pointer;
+    border: 0;
+    padding: 6px 8px;
 }
-button:disabled {
-    cursor: progress;
+.terminal {
+    background: #edf4ff;
+    text-decoration: none;
+    padding: 7px 12px;
 }
-button {
+.terminal span {
+    margin-left: 5px;
+}
+.terminal:hover,
+.node-action button:enabled:hover,
+.actions button:enabled:hover {
+    background: #e4efff;
+}
+.actions {
+    justify-content: flex-start;
+    gap: 1px;
+    margin: -4px -8px;
+}
+.node-action {
+    margin: 0 20px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    color: var(--gray);
+}
+.node-action button {
+    margin-right: -8px;
+}
+.cluster-admin button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+.result {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    background: var(--mint);
+    color: var(--green);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+.result button {
     border: 0;
     background: none;
-}
-button:focus-visible,
-select:focus-visible,
-input:focus-visible {
-    outline: 3px solid #70a6ff;
-    outline-offset: 2px;
-}
-.brand {
-    background: #fff;
-    border-bottom: 1px solid var(--line);
-}
-.brand > div,
-.line,
-.footer,
-.tools,
-nav,
-.titlebar,
-.refresh,
-.summary,
-.metrics {
-    display: flex;
-    align-items: center;
-}
-.brand > div,
-main {
-    max-width: 1420px;
-    margin: auto;
-    padding: 0 4vw;
-}
-main {
-    padding: 24px 0;
-}
-.solo main {
-    padding: 25px 4vw 48px;
-}
-.brand > div {
-    height: 66px;
-    gap: 16px;
-    color: #283f60;
-    font-weight: 600;
-    font-size: 16px;
-}
-.brand img {
-    object-fit: contain;
-}
-.brand span {
-    padding-left: 18px;
-    border-left: 1px solid #d5dfec;
-}
-.brand small {
-    font-size: 13px;
-    color: #536a8b;
-}
-.brand small:last-child {
-    border: 1px solid #d7e2f3;
-    padding: 3px 10px;
-    border-radius: 6px;
-}
-i {
-    flex: 1;
-}
-.titlebar {
-    justify-content: space-between;
-    margin-bottom: 20px;
-}
-.titlebar p {
-    color: var(--gray);
-    font-size: 13px;
-    margin-top: 4px;
-}
-h1 {
-    font-size: 26px;
-    letter-spacing: 0.01em;
-    line-height: 1.4;
-}
-h2 {
+    padding: 2px 6px;
+    color: inherit;
+    cursor: pointer;
     font-size: 18px;
 }
-.refresh {
-    background: var(--blue);
-    color: #fff;
-    padding: 9px 16px;
-    gap: 7px;
-    border-radius: 7px;
-    font-weight: 500;
-}
-.summary,
-.node,
-section {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: 0 2px 6px #0e417305;
-}
-.summary {
-    padding: 17px 0;
-    flex-wrap: wrap;
-}
-.summary > div {
-    width: 25%;
-    padding: 0 24px;
-}
-.summary > div + div {
-    border-left: 1px solid var(--line);
-}
-.summary p {
-    color: var(--gray);
-    font-size: 13px;
-}
-.summary strong {
-    font-size: 24px;
-    font-weight: 650;
-    margin-right: 7px;
-}
-small {
-    font-size: 12px;
+.muted {
     color: var(--gray);
 }
-.nodes {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin: 17px 0;
+.warning {
+    color: #854518;
 }
-.node {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    text-align: left;
-    padding: 19px 20px 0;
-    transition: border-color 0.2s;
-}
-.node:hover,
-.node[aria-pressed='true'] {
-    border-color: var(--blue);
-}
-.node[aria-pressed='true'] {
-    box-shadow: 0 0 0 1px var(--blue);
-}
-.node > * {
-    width: 100%;
-}
-.server {
-    flex-shrink: 0;
-    padding: 3px;
-    border-radius: 9px;
-    background: #e9f1ff;
-    color: var(--blue);
-    margin-right: 10px;
-}
-.name {
-    flex: 1;
-    min-width: 0;
-}
-.name b {
-    display: block;
-    overflow-wrap: anywhere;
-    font-size: 16px;
-}
-.name small {
-    display: block;
-    margin-top: 1px;
-}
-.tag {
-    display: inline-flex;
-    align-items: center;
-    color: var(--green);
-    background: var(--mint);
-    padding: 3px 9px;
-    font-weight: 500;
-    border-radius: 6px;
-    font-size: 12px;
-    white-space: nowrap;
-}
-.tag::before {
-    content: '';
-    background: currentColor;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    margin-right: 6px;
-}
-.bad,
-.notice {
+.result.warning {
     background: #fff1dc;
-    color: #854518;
-}
-.metrics {
-    flex-direction: column;
-    margin: 18px 0;
-    gap: 12px;
-    flex: 1;
-}
-.meter {
-    display: block;
-    width: 100%;
-    font-size: 13px;
-}
-.meter .line small {
-    margin-left: auto;
-}
-.meter b {
-    text-align: right;
-    min-width: 50px;
-}
-.track,
-.track span {
-    display: block;
-    border-radius: 8px;
-}
-.track {
-    height: 6px;
-    margin-top: 5px;
-    background: #e7edf5;
-    overflow: hidden;
-}
-.track span {
-    height: 100%;
-    background: #4785f3;
-}
-.track .warn {
-    background: #f09a32;
-}
-.footer {
-    font-size: 12px;
-    color: var(--gray);
-    border-top: 1px solid var(--line);
-    padding: 12px 0;
-}
-.footer span {
-    color: var(--blue);
-}
-nav {
-    gap: 24px;
-    padding: 0 22px;
-    border-bottom: 1px solid var(--line);
-    overflow: auto;
-}
-nav button {
-    white-space: nowrap;
-    height: 52px;
-    font-weight: 600;
-    border-bottom: 3px solid transparent;
-    padding: 3px 0 0;
-}
-nav button[aria-pressed='true'] {
-    color: var(--blue);
-    border-color: var(--blue);
-}
-.tools {
-    gap: 14px;
-    flex-wrap: wrap;
-    padding: 16px 22px;
-}
-.tools label {
-    display: flex;
-    gap: 6px;
-    color: var(--gray);
-    align-items: center;
-}
-select,
-input[type='search'] {
-    border: 1px solid #d5dfec;
-    border-radius: 6px;
-    padding: 7px 11px;
-    background: var(--card);
-    max-width: 100%;
-}
-input[type='search'] {
-    width: 285px;
-}
-input[type='checkbox'] {
-    accent-color: var(--blue);
-}
-.scroll {
-    overflow: auto;
-    padding: 0 22px 12px;
-}
-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    white-space: nowrap;
-    text-align: left;
-}
-th {
-    background: #f3f7fc;
-    color: #586e89;
-    font-weight: 500;
-}
-th,
-td {
-    padding: 12px 14px;
-}
-td {
-    border-bottom: 1px solid var(--line);
-}
-td:first-child {
-    font-weight: 600;
-}
-tr:hover td {
-    background: #f6faff;
-}
-.empty {
-    padding: 36px;
-    text-align: center;
-    color: var(--gray);
-}
-.details {
-    padding: 24px;
-}
-dl {
-    display: grid;
-    grid-template-columns: 155px 1fr;
-    gap: 12px;
-}
-dt,
-.details p,
-.hint {
-    color: var(--gray);
-}
-dd {
-    margin: 0;
-    font-weight: 600;
-}
-.hint {
-    padding: 0 22px 16px;
-    font-size: 13px;
-}
-.details p {
-    margin: 14px 0;
-}
-.notice,
-.details .notice {
-    padding: 12px 16px;
-    border-radius: 8px;
-    margin-bottom: 16px;
-    color: #854518;
-}
-@media (max-width: 1080px) {
-    .nodes {
-        gap: 10px;
-    }
-    .node {
-        padding: 14px 12px 0;
-    }
-    .name b {
-        font-size: 14px;
-    }
-    .server {
-        display: none;
-    }
-    .summary > div {
-        padding: 0 15px;
-    }
-    .name small {
-        font-size: 11px;
-    }
-}
-@media (max-width: 840px) {
-    .nodes {
-        grid-template-columns: 1fr;
-    }
-    .server {
-        display: block;
-    }
-    .summary > div {
-        width: 50%;
-        padding: 6px 15px;
-    }
-    .summary > div:nth-child(3) {
-        border-left: none;
-    }
-    .summary {
-        padding: 7px 0;
-    }
-    .metrics {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-    }
-    .meter {
-        grid-column: 1/-1;
-    }
-    nav {
-        gap: 18px;
-    }
-    .brand > div {
-        gap: 10px;
-    }
-    .brand small:first-of-type {
-        display: none;
-    }
-    .tools {
-        gap: 9px;
-    }
-    .tools,
-    .scroll,
-    nav {
-        padding-left: 14px;
-        padding-right: 14px;
-    }
-    .metrics {
-        display: flex;
-    }
-    .brand img {
-        width: 95px;
-    }
 }
 </style>

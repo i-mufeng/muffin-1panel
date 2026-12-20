@@ -68,6 +68,10 @@ func Start() {
 
 	global.IPTracker = auth.NewIPTracker()
 
+	if os.Getenv("MUFFIN_LOOPBACK_ONLY") == "1" {
+		global.CONF.Conn.BindAddress = "127.0.0.1"
+		global.CONF.Conn.Ipv6 = constant.StatusDisable
+	}
 	tcpItem := "tcp4"
 	if global.CONF.Conn.Ipv6 == constant.StatusEnable {
 		tcpItem = "tcp"

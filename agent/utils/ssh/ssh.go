@@ -3,12 +3,14 @@ package ssh
 import (
 	"fmt"
 	"net"
+	"os"
 	"os/user"
 	"strings"
 	"time"
 
 	"github.com/1Panel-dev/1Panel/agent/buserr"
 	gossh "golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 type ConnInfo struct {
@@ -56,7 +58,18 @@ func NewClient(c ConnInfo) (*SSHClient, error) {
 	}
 	config.Timeout = c.DialTimeOut
 
-	config.HostKeyCallback = gossh.InsecureIgnoreHostKey()
+	if trustFile, enabled := os.LookupEnv("MUFFIN_SSH_KNOWN_HOSTS"); enabled {
+		verify, err := knownhosts.New(trustFile)
+		if err != nil {
+			return nil, fmt.Errorf("load SSH host trust store: %w", err)
+		}
+		// Prefer the modern host key already recorded by OpenSSH.
+		config.HostKeyAlgorithms = append([]string{gossh.KeyAlgoED25519},
+			gossh.SupportedAlgorithms().HostKeys...)
+		config.HostKeyCallback = verify
+	} else {
+		config.HostKeyCallback = gossh.InsecureIgnoreHostKey()
+	}
 	proto := "tcp"
 	if strings.Contains(c.Addr, ":") {
 		proto = "tcp6"

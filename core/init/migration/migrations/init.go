@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"strings"
 	"time"
@@ -160,7 +161,11 @@ var InitSetting = &gormigrate.Migration{
 		if err := tx.Create(&model.Setting{Key: "SystemStatus", Value: "Free"}).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&model.Setting{Key: "BindAddress", Value: "0.0.0.0"}).Error; err != nil {
+		bindAddress := "0.0.0.0"
+		if os.Getenv("MUFFIN_LOOPBACK_ONLY") == "1" {
+			bindAddress = "127.0.0.1"
+		}
+		if err := tx.Create(&model.Setting{Key: "BindAddress", Value: bindAddress}).Error; err != nil {
 			return err
 		}
 		if err := tx.Create(&model.Setting{Key: "Ipv6", Value: constant.StatusDisable}).Error; err != nil {

@@ -113,6 +113,7 @@ var WebUrlMap = map[string]struct{}{
 	"/databases/redis/remote":      {},
 
 	"/hosts":                  {},
+	"/hosts/muffin-cluster":   {},
 	"/hosts/files":            {},
 	"/hosts/monitor/monitor":  {},
 	"/hosts/monitor/setting":  {},

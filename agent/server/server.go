@@ -109,7 +109,12 @@ func Start() {
 	validator.Init()
 	cron.Run()
 	hook.Init()
-	go firewall.Init()
+	// Some Kubernetes hosts already have an external owner for firewall rules.
+	if os.Getenv("MUFFIN_EXTERNAL_FIREWALL") != "1" {
+		go firewall.Init()
+	} else {
+		global.LOG.Infof("Muffin: host firewall startup reconciliation disabled by administrator")
+	}
 	InitOthers()
 	kvm.Init()
 
