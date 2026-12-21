@@ -22,6 +22,16 @@ const hostRouter = {
             },
         },
         {
+            path: '/hosts/muffin-office',
+            name: 'MuffinOffice',
+            component: () => import('@/views/host/muffin-office/index.vue'),
+            meta: {
+                icon: 'p-system-monitor-menu',
+                title: 'menu.muffinOffice',
+                permission: 'host_monitor_view',
+            },
+        },
+        {
             path: '/hosts/files',
             name: 'File',
             props: true,

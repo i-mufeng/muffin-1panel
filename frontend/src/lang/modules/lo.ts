@@ -458,6 +458,7 @@ const message = {
         },
     },
     menu: {
+        muffinOffice: 'Office Monitor',
         muffinCluster: 'K3s',
         home: 'ພາບລວມ',
         apps: 'ຮ້ານແອັບ',

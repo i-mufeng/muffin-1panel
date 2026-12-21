@@ -1,0 +1,22 @@
+[Unit]
+Description=Read-only Office engine metrics snapshot for 1Panel
+After=k3s.service network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+RuntimeDirectory=muffin-office-monitor
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -IB /usr/local/share/muffin-panel/office_collect.py
+TimeoutStartSec=26s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+Nice=10

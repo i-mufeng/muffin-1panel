@@ -465,6 +465,7 @@ const message = {
         },
     },
     menu: {
+        muffinOffice: 'Office Monitor',
         muffinCluster: 'K3s kümesi',
         home: 'Kontrol Paneli',
         apps: 'Uygulama Mağazası',

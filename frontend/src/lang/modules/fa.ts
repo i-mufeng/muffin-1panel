@@ -459,6 +459,7 @@ const message = {
         },
     },
     menu: {
+        muffinOffice: 'Office Monitor',
         muffinCluster: 'خوشه K3s',
         home: 'نمای کلی',
         apps: 'فروشگاه برنامه',

@@ -1,6 +1,31 @@
 # 社区版主机与集群管理
 
-此分支在 1Panel CE 中提供两个入口。「终端 → 主机」使用已有 SSH 授权进入主机。「系统 → 三节点管理」调用本机 kubectl，操作范围由管理员显式配置。两者都需要妥善保护面板管理员身份。
+「终端 → 主机」使用已有 SSH 授权进入主机。「系统 → 三节点管理」调用本机 kubectl，操作范围由管理员显式配置。「系统 → Office 引擎」集中查看集群内各应用的 Office 和 OCR 状态。请妥善保护面板管理员身份。
+
+## Office 引擎
+
+管理员登录后进入 `/hosts/muffin-office`。选择环境或搜索业务、节点、版本。点选实例看趋势、镜像、资源限制和副本。CPU 的 m 为毫核。计算、读取的排队数只统计已采集副本，缺失值显示为横线。快照超过 90 秒会提示过期。状态页无法启动、重启或变更引擎。
+
+1. 使用生产构建，将前端随 Core 发布。接口 `GET /api/v2/muffin-cluster/office` 只接受面板管理员的同源交互会话，读取本机快照，不接受自定义 URL、命令或参数。
+2. 仅在控制节点安装 [采集器](office_collect.py) 至 `/usr/local/share/muffin-panel/office_collect.py`，属主 root，权限 0600。先核对本机 kubectl、Pod 网段和引擎名单。将同目录的 `muffin-office-monitor.service` 和 `muffin-office-monitor.timer` 安装到 `/etc/systemd/system/`，执行 `systemctl daemon-reload` 和 `systemctl enable --now muffin-office-monitor.timer`。
+3. 每 30 秒采集 K3s 工作负载和资源指标。只有 `PROBE_TARGETS` 内符合条件的容器才会读取 Pod 的 `/readyz`。不采集文档、正文、用户或令牌。新业务先核实容器名称、版本及访问边界，不为了显示队列打开端口。
+4. 核对 timer 已启动，service 最近结果为 success，`/run/muffin-office-monitor/office.json` 更新时间推进。快照仅 root 可读，保留最近两小时内最多 240 个点，主机重启后重新累计。停用采集可执行 `systemctl disable --now muffin-office-monitor.timer`，回退程序时恢复上一版 Core，保留业务数据和登录设置。
+
+### 本机配置
+
+将显示名称、生产命名空间和就绪探测名单保存在控制节点的 `/etc/muffin-panel/office-targets.json`，属主 root，权限 0600。仓库只保留示例。每次采集重新读取。没有此文件时仍采集 K3s 资源和就绪状态，不主动探测 Pod。配置不合法时保留上一份快照。
+
+```json
+{
+  "names": {"demo-dev": "开发站", "suite": "文档服务"},
+  "production": ["suite"],
+  "probes": [["demo-dev", "web"]]
+}
+```
+
+`probes` 中每项为命名空间和 Deployment 名称，只能使用明确名称。读取固定 Pod 网段内的就绪接口。上线前核实权限与应用归属。
+
+在仓库根目录运行 `python3 -B -m unittest discover -s scripts/muffin-panel -p test_office_collect.py` 和 `node --test frontend/tests/muffin-office.test.mjs`。前端测试需支持直接加载 TypeScript 的 Node.js。Linux 下在 core 目录对 `./internal/muffincluster`、`./init/router` 与 `./utils/menutree` 运行 Office、菜单和路由测试。
 
 ## 构建和部署
 

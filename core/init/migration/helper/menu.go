@@ -119,6 +119,7 @@ func LoadMenus() string {
 		{ID: "7", Disabled: false, Title: "menu.system", IsShow: true, Label: "System-Menu", Path: "/hosts/files", Sort: 700,
 			Children: []dto.ShowMenu{
 				{ID: "7901", Disabled: false, Title: "menu.muffinCluster", IsShow: true, Label: "MuffinCluster", Path: "/hosts/muffin-cluster", Sort: 50},
+				{ID: "7902", Disabled: false, Title: "menu.muffinOffice", IsShow: true, Label: "MuffinOffice", Path: "/hosts/muffin-office", Sort: 75},
 				{ID: "71", Disabled: false, Title: "menu.files", IsShow: true, Label: "File", Path: "/hosts/files", Sort: 100},
 				{ID: "72", Disabled: false, Title: "menu.monitor", IsShow: true, Label: "Monitorx", Path: "/hosts/monitor/monitor", Sort: 200},
 				{ID: "74", Disabled: false, Title: "menu.firewall", IsShow: true, Label: "FirewallPort", Path: "/hosts/firewall/rules", Sort: 300},
@@ -222,6 +223,7 @@ func MenuSort() []dto.MenuLabelSort {
 		{Label: "VirtualMachine", Sort: 650},
 		{Label: "System-Menu", Sort: 700},
 		{Label: "MuffinCluster", Sort: 50},
+		{Label: "MuffinOffice", Sort: 75},
 		{Label: "File", Sort: 100},
 		{Label: "Monitorx", Sort: 200},
 		{Label: "FirewallPort", Sort: 300},

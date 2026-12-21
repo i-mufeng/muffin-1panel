@@ -470,6 +470,7 @@ const message = {
         },
     },
     menu: {
+        muffinOffice: 'Office Monitor',
         muffinCluster: 'Kluster K3s',
         home: 'Papan Pemuka',
         apps: 'App Store',

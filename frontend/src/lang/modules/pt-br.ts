@@ -463,6 +463,7 @@ const message = {
         },
     },
     menu: {
+        muffinOffice: 'Office Monitor',
         muffinCluster: 'Cluster K3s',
         home: 'Painel',
         apps: 'Loja de Aplicativos',

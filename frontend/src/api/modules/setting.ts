@@ -1,4 +1,5 @@
 import http from '@/api';
+import { hasPanelExtensions } from '@/extensions/xpack';
 import { deepCopy } from '@/utils/misc';
 import { encodeBase64Fields } from '@/utils/base64';
 import { ResPage, SearchWithPage, DescriptionUpdate, ReqPage } from '../interface';
@@ -41,12 +42,18 @@ export const loadLicenseOptions = () => {
     return http.get<Array<Setting.LicenseOptions>>(`/core/licenses/options`);
 };
 export const listNodeOptions = (type: string) => {
+    if (!hasPanelExtensions()) {
+        return Promise.resolve({ data: [] as Setting.NodeItem[] });
+    }
     return http.post<Array<Setting.NodeItem>>(`/core/nodes/list`, { type: type });
 };
 export const updateNodeFavorite = (id: number, isFavorite: boolean) => {
     return http.post(`/core/xpack/nodes/favorite`, { id, isFavorite });
 };
 export const listAllSimpleNodes = () => {
+    if (!hasPanelExtensions()) {
+        return Promise.resolve({ data: [] as Setting.SimpleNodeItem[] });
+    }
     return http.get<Array<Setting.SimpleNodeItem>>(`/core/nodes/simple/all`);
 };
 export const getLicenseSmsInfo = () => {

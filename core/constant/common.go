@@ -114,6 +114,7 @@ var WebUrlMap = map[string]struct{}{
 
 	"/hosts":                  {},
 	"/hosts/muffin-cluster":   {},
+	"/hosts/muffin-office":    {},
 	"/hosts/files":            {},
 	"/hosts/monitor/monitor":  {},
 	"/hosts/monitor/setting":  {},

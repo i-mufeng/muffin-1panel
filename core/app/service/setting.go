@@ -208,6 +208,7 @@ func repairAndSortHideMenu(settingMap map[string]string) {
 			}
 		}
 	}
+	menutree.AddOfficeMonitor(menus)
 	sortShowMenus(menus)
 	if sortedBytes, err := json.Marshal(menus); err == nil {
 		settingMap["HideMenu"] = string(sortedBytes)

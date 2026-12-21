@@ -19,6 +19,7 @@ import (
 func registerMuffinCluster(r *gin.Engine) {
 	group := r.Group("/api/v2/muffin-cluster", middleware.SessionAuth(), requireMuffinAdmin)
 	group.GET("/snapshot", gin.WrapF(muffincluster.Snapshot))
+	group.GET("/office", muffinOrigin, gin.WrapF(muffincluster.Office))
 	group.GET("/capabilities", muffinOrigin, func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		if c.Request.URL.RawQuery != "" || c.Request.URL.ForceQuery {

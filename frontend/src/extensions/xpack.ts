@@ -61,6 +61,11 @@ function getEnterpriseUserModule(): EnterpriseUserModule | null {
     return findModule(enterpriseModules, '/api/modules/user.ts');
 }
 
+// Build capability only. The server still determines licensing on extension builds.
+export function hasPanelExtensions(): boolean {
+    return getXpackSettingModule() !== null || getEnterpriseUserModule() !== null;
+}
+
 export async function getEnterpriseUserInfo(currentNode: string) {
     const module = getEnterpriseUserModule();
     if (!module?.getUserInfo) {

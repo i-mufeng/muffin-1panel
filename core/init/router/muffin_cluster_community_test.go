@@ -72,7 +72,12 @@ func TestMuffinRoute(t *testing.T) {
 	r := gin.New()
 	registerMuffinCluster(r)
 	routes := r.Routes()
-	want := map[string]bool{"GET /api/v2/muffin-cluster/snapshot": true, "GET /api/v2/muffin-cluster/capabilities": true, "POST /api/v2/muffin-cluster/action": true}
+	want := map[string]bool{
+		"GET /api/v2/muffin-cluster/snapshot":     true,
+		"GET /api/v2/muffin-cluster/office":       true,
+		"GET /api/v2/muffin-cluster/capabilities": true,
+		"POST /api/v2/muffin-cluster/action":      true,
+	}
 	for _, route := range routes {
 		key := route.Method + " " + route.Path
 		if !want[key] {

@@ -7,9 +7,11 @@ import {
 } from '@/api/modules/setting';
 import { useTheme } from '@/global/use-theme';
 import {
+    hasPanelExtensions,
     searchXpackSetting,
     updateXpackSettingByKey as updateXpackSettingByKeyFromExtension,
 } from '@/extensions/xpack';
+import { setDefaultNodeInfo } from '@/utils/node';
 import { GlobalStore } from '@/store';
 import faviconUrl from '@/assets/images/favicon.svg';
 import type { InjectionKey } from 'vue';
@@ -91,11 +93,26 @@ const loadDataFromDB = async () => {
     globalStore.openMenuTabs = res.data.menuTabs === 'Enable';
     globalStore.menuAccordion = res.data.menuAccordion === 'Enable';
     applyPanelCacheSettings(res.data.panelCache);
+    return res.data.panelName;
 };
+
+function resetCommunityState() {
+    const globalStore = GlobalStore();
+    globalStore.isEnterpriseLicenseLoaded = true;
+    globalStore.isEnterpriseLicensed = false;
+    globalStore.isMasterProductPro = false;
+    globalStore.isProductPro = false;
+    globalStore.productProExpires = 0;
+    setDefaultNodeInfo();
+}
 
 export async function loadProductProFromDB() {
     const globalStore = GlobalStore();
     if (!globalStore.isEnterprise) {
+        if (!hasPanelExtensions()) {
+            resetCommunityState();
+            return;
+        }
         globalStore.isEnterpriseLicenseLoaded = true;
         const res = await getLicenseStatus();
         if (!res || !res.data) {
@@ -127,6 +144,14 @@ export async function loadProductProFromDB() {
 export async function loadMasterProductProFromDB({ requireStatus = false } = {}) {
     const globalStore = GlobalStore();
     const enterprise = globalStore.isEnterprise;
+    if (!enterprise && !hasPanelExtensions()) {
+        resetCommunityState();
+        resetXSetting();
+        switchTheme();
+        globalStore.themeConfig.panelName = await loadDataFromDB();
+        await initFavicon();
+        return;
+    }
     if (!enterprise && !requireStatus) {
         globalStore.isEnterpriseLicenseLoaded = true;
     }

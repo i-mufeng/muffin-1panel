@@ -444,6 +444,7 @@ const message = {
         },
     },
     menu: {
+        muffinOffice: 'Office 引擎',
         muffinCluster: '三节点管理',
         home: '概览',
         apps: '应用商店',

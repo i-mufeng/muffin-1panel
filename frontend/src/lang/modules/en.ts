@@ -464,6 +464,7 @@ const message = {
         },
     },
     menu: {
+        muffinOffice: 'Office Monitor',
         muffinCluster: 'K3s cluster',
         home: 'Overview',
         apps: 'App Store',

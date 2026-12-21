@@ -458,6 +458,7 @@ const message = {
         },
     },
     menu: {
+        muffinOffice: 'Office Monitor',
         muffinCluster: 'K3s 클러스터',
         home: '대시보드',
         apps: '앱 스토어',
